@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# macOS / Editor
+.DS_Store
+.idea/
+.vscode/
+
+# Mitschnitte (iPhone <-> Gimbal): enthalten Geraeteinformationen (iPhone-Modell, Gimbal-Name, Adressen).
+# Lokal behalten, nicht veroeffentlichen. Einzelne Dateien bewusst freigeben mit: git add -f <datei>
+*.pklg
+*.btsnoop
+*.pcap
+*.pcapng
+
+# Auslesungen, Logs, Scratch
+*.log
+logs/
+readouts/
+out/
+scratch/
+tmp/
+
+# Lokale Konfiguration, Geheimnisse, Arbeitsnotizen
+.env
+.env.*
+.claude/
+CLAUDE.md
