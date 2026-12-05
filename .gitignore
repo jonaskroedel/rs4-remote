@@ -8,14 +8,14 @@ __pycache__/
 .idea/
 .vscode/
 
-# Mitschnitte (iPhone <-> Gimbal): enthalten Geraeteinformationen (iPhone-Modell, Gimbal-Name, Adressen).
-# Lokal behalten, nicht veroeffentlichen. Einzelne Dateien bewusst freigeben mit: git add -f <datei>
+# Captures (iPhone <-> gimbal): contain device information (iPhone model, gimbal name, addresses).
+# Keep local, do not publish. Release single files deliberately with: git add -f <file>
 *.pklg
 *.btsnoop
 *.pcap
 *.pcapng
 
-# Auslesungen, Logs, Scratch
+# Readouts, logs, scratch
 *.log
 logs/
 readouts/
@@ -23,8 +23,15 @@ out/
 scratch/
 tmp/
 
-# Lokale Konfiguration, Geheimnisse, Arbeitsnotizen
+# Local configuration, secrets, working notes
 .env
 .env.*
 .claude/
 CLAUDE.md
+
+# Build output
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

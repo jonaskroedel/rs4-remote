@@ -1,4 +1,4 @@
-// WebSocket zum Server: Befehle senden, Zustand empfangen, Live-Reload bei Dateiaenderungen.
+// WebSocket to the server: send commands, receive state, live reload on file changes.
 import { state, emit, setText, $ } from "./state.js";
 
 let ws = null;
@@ -10,13 +10,13 @@ function onState(m) {
   if ("connected" in m) { state.connected = m.connected; $("dot").className = "dot" + (m.connected ? " ok" : ""); }
   if ("status" in m) setText("st", m.status);
   if ("last_action" in m && m.last_action) setText("act", m.last_action);
-  if ("cam" in m && m.cam) setText("cam", "Kamera-Status: Aufnahme " + (m.cam.rec === 2 ? "läuft" : "aus (Byte " + m.cam.rec + ")") +
-    " · Feld 0x" + m.cam.field.toString(16).padStart(4, "0"));
+  if ("cam" in m && m.cam) setText("cam", "Camera status: recording " + (m.cam.rec === 2 ? "running" : "off (byte " + m.cam.rec + ")") +
+    " · field 0x" + m.cam.field.toString(16).padStart(4, "0"));
   if ("att" in m && m.att) { state.att = m.att; state.attAt = performance.now(); emit("att", m.att); }
 }
 
 function onReload(m) {
-  if (m.kind === "css") {   // nur Stylesheets austauschen, Zustand (Kamera, Tracker) bleibt
+  if (m.kind === "css") {   // only swap stylesheets, state (camera, tracker) stays
     for (const l of document.querySelectorAll('link[rel="stylesheet"]')) {
       const u = new URL(l.href); u.searchParams.set("v", Date.now()); l.href = u.toString();
     }
@@ -28,7 +28,7 @@ function onReload(m) {
 export function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.onopen = () => emit("open");
-  ws.onclose = () => { $("dot").className = "dot"; setText("st", "Server getrennt - neuer Versuch ..."); setTimeout(connect, 1000); };
+  ws.onclose = () => { $("dot").className = "dot"; setText("st", "Server disconnected - retrying ..."); setTimeout(connect, 1000); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === "state") onState(m);

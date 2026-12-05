@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RS4 Remote</title>
+<link rel="stylesheet" href="/css/app.css">
+<script type="module" src="/js/main.js"></script>
+</head><body>
+<h1>DJI RS4 mini</h1>
+<div class="bar"><span class="dot" id="dot"></span><span id="st">Connecting to server ...</span></div>
+
+<section class="card">
+  <div class="row"><b>Camera image <span class="hint">(camera USB streaming, runs in the browser)</span></b><span class="val" id="cam-st"></span></div>
+  <div class="video-wrap">
+    <video id="vid" autoplay muted playsinline></video>
+    <canvas id="ovl" width="640" height="360"></canvas>
+  </div>
+  <div class="btns mt"><select id="cam-sel"></select><button id="cam-go">Start camera image</button></div>
+</section>
+
+<section class="card">
+  <div class="row"><b>Face tracker <span class="hint">(camera mounted on the gimbal, the gimbal follows the face)</span></b><span class="val" id="trk-st">off</span></div>
+  <div class="btns">
+    <label><input type="checkbox" id="trk-on"> Follow face</label>
+    <label><input type="checkbox" id="trk-tilt" checked> Follow tilt</label>
+    <label>Strength <input type="range" class="small" id="trk-gain" min="0.3" max="2" step="0.1" value="1"></label>
+    <label>Dead zone <input type="range" class="small" id="trk-dz" min="0.03" max="0.3" step="0.01" value="0.1"></label>
+  </div>
+  <div class="hint mt">Needs the camera image. Joystick, keys, STOP and the space bar override the tracker. Without a face the gimbal does not move. Detection is loaded from a CDN the first time you switch it on (internet needed).</div>
+</section>
+
+<section class="card">
+  <div class="row"><b>Joystick <span class="hint">(pan ↔ · tilt ↕, + = right / up)</span></b><span class="val">Pan <span id="v-pan">0.00</span> · Tilt <span id="v-tilt">0.00</span></span></div>
+  <div id="joy"><div class="h"></div><div class="v"></div><div id="knob"></div></div>
+</section>
+
+<section class="card">
+  <div class="row"><b>Roll</b><span class="val" id="v-roll">0.00</span></div>
+  <input type="range" id="roll" min="-1" max="1" step="0.01" value="0">
+</section>
+
+<div class="btns stopbar"><button id="stop">STOP (space bar)</button>
+  <label><input type="checkbox" id="spring" checked> Roll back to 0 on release</label></div>
+
+<section class="card">
+  <div class="row"><b>Actions</b><span class="val" id="act"></span></div>
+  <div class="hint" id="cam" style="margin-bottom:8px">Camera status: -</div>
+  <div class="btns">
+    <button class="act" data-a="center">Center</button>
+    <button class="act" data-a="video-start">⏺ Start video</button>
+    <button class="act" data-a="video-stop">⏹ Stop video</button>
+    <button class="act" data-a="photo">📷 Photo</button>
+  </div>
+  <div class="btns mt"><span class="hint">Push mode (axes follow your hand):</span>
+    <button class="act" data-a="push-on">Push on</button><button class="act" data-a="push-off">Push off</button></div>
+</section>
+
+<section class="card">
+  <div class="row"><b>Attitude reported by the gimbal <span class="hint">(1 Hz)</span></b><span class="val" id="age"></span></div>
+  <div class="val big">Pan <b id="a-pan">-</b> · Tilt <b id="a-tilt">-</b> · Roll <b id="a-roll">-</b> <span class="hint">(degrees)</span></div>
+</section>
+
+<section class="card">
+  <div class="row"><b>Map <span class="hint">(click = go there, pan -180..180, tilt -60..60)</span></b><span class="val" id="m-pos"></span></div>
+  <canvas id="map" width="1200" height="400"></canvas>
+  <div class="hint mt"><span class="ok">●</span> current attitude · <span class="acc">○</span> target · duration and roll come from the fields below (roll otherwise stays unchanged)</div>
+</section>
+
+<section class="card">
+  <div class="row"><b>Move to absolute position</b></div>
+  <div class="btns" style="margin-bottom:10px">
+    <label>Pan <input type="number" id="g-pan" value="0" step="1" min="-180" max="180" style="width:72px"></label>
+    <label>Tilt <input type="number" id="g-tilt" value="0" step="1" min="-60" max="60" style="width:72px"></label>
+    <label>Roll <input type="number" id="g-roll" value="0" step="1" min="-30" max="30" style="width:72px"></label>
+    <label>Time s <input type="number" id="g-time" value="2" step="0.5" min="1" max="10" style="width:64px"></label>
+  </div>
+  <div class="btns"><button class="btn-go" id="g-go">Go</button><button id="g-take">Use current attitude</button></div>
+</section>
+
+<p class="hint">Stick values (ch0 tilt / ch1 roll / ch2 pan): <span id="raw">-</span> · TX <span id="tx">0</span> · RX <span id="rx">0</span><br>
+Keys: <kbd>←</kbd><kbd>→</kbd> pan, <kbd>↑</kbd><kbd>↓</kbd> tilt, <kbd>A</kbd><kbd>D</kbd> roll (only while held), <kbd>Space</kbd> stop.<br>
+Maximum deflection equals the server limit (<span id="max">0.5</span>). Small values do not move some axes yet (dead zone).</p>
+</body></html>

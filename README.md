@@ -1,87 +1,122 @@
-# DJI RS4 mini per Bluetooth steuern, ohne Ronin-App
+# rs4-remote: control the DJI RS4 mini over Bluetooth, without the Ronin app
 
-Steuerung des DJI RS4 mini Gimbals per BLE vom Mac aus. Das Protokoll (DUML über GATT `fff0`) wurde aus
-Bluetooth-Mitschnitten der Ronin-App rekonstruiert. Dazu gibt es eine Weboberfläche mit Joystick, 2D-Karte,
-Kamerabild und Gesichts-Tracker.
+A Python SDK, command line and web UI for the DJI RS4 mini gimbal over Bluetooth LE. The protocol (DUML over GATT `fff0`)
+was reconstructed from Bluetooth captures of the Ronin app.
 
-> **Stand 2026-12-04, am Gerät getestet:** Pan, Tilt, Roll (Stick-Steuerung), absolute Positionen (`goto`, Pan und Tilt),
-> Center, Video Start/Stopp, Foto, Push-Modus, Lage-Telemetrie, Gesichts-Tracker.
-> **Roll bei `goto` bewegt den Gimbal nicht** (vermutlich vom Gimbal nicht zugelassen, noch ungeprüft).
-> Das Protokoll ist per Reverse Engineering entstanden: was als Hypothese gilt, steht in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
+> **Status 2026-12-04, tested on the device:** pan, tilt, roll (stick control), absolute positions (`goto`, pan and tilt),
+> center, video start/stop, photo, push mode, attitude telemetry, face tracker.
+> **Roll in `goto` does not move the gimbal** (probably not allowed by the gimbal, not yet checked).
+> This is reverse engineered: what is only a hypothesis is marked in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-## Einrichtung (macOS)
+## Quick start
+
+```bash
+pip install rs4-remote            # or from a checkout: pip install -e .
+rs4 web --simulate --open         # try the web UI with a built-in fake gimbal, no hardware needed
+```
+
+With the real gimbal (first time: pair it, confirm on the gimbal and on the computer; quit the Ronin app and switch Bluetooth off on the phone, the gimbal accepts only one connection):
+
+```bash
+rs4 web --open                    # finds the gimbal by name and remembers it for next time
+rs4 status                        # connect and print the attitude
+rs4 goto --pan-deg 30 --tilt-deg 10
+rs4 photo
+```
+
+Out of the box: no address needed (the last successful gimbal is remembered in `~/.config/rs4`, or set `RS4_ADDRESS`),
+speed capped at ±0.5, soft ramps, a deadman and a neutral frame on exit. On macOS the terminal needs the Bluetooth permission.
+
+## Python SDK
+
+```python
+import asyncio, rs4
+
+async def main():
+    async with rs4.Gimbal() as g:                  # rs4.Gimbal(simulate=True) needs no hardware
+        await g.goto(pan=45, tilt=10)              # absolute move, waits until it arrived
+        await g.move(pan=0.2, seconds=1.5)         # virtual stick: -1..+1, capped by max_speed
+        print(await g.wait_attitude())             # Attitude(pan=..., tilt=..., roll=...)
+        await g.photo()                            # also: center(), start_recording(), stop_recording(), push_mode(True)
+
+asyncio.run(main())
+```
+
+No asyncio? `rs4.SyncGimbal()` has the same methods as blocking calls:
+
+```python
+with rs4.SyncGimbal(simulate=True) as g:
+    g.goto(pan=45)
+```
+
+More in [examples/](examples/). Errors derive from `rs4.Rs4Error` (`DeviceNotFound`, `NotConnected`, `AttitudeUnavailable`).
+Directions: pan right +, tilt up +, roll right +. Limits for `goto`: pan ±180°, tilt ±60°, roll ±30°, duration 1 to 10 s.
+
+`rs4.protocol` holds the pure frame building and parsing (no I/O) if you want to bring your own transport.
+
+## Command line
+
+`rs4 --help` lists everything: `scan`, `status`, `web`, `pan|tilt|roll <speed>`, `goto`, `center`, `video-start`, `video-stop`,
+`photo`, `push-on`, `push-off`, `listen`, `selftest`, `forget`. Add `--simulate` to any command to try it without hardware,
+`--address <id>` to pick a specific gimbal (on macOS a CoreBluetooth UUID that is valid for that Mac only; `rs4 scan` shows it).
+
+## Web UI
+
+`rs4 web` serves a UI on `http://localhost:8765` (use `localhost`, not `127.0.0.1`: Safari only grants the camera in secure contexts).
+
+| Area | Function |
+|---|---|
+| Camera image | A Sony camera in USB streaming mode as a webcam (UVC), runs in the browser |
+| Face tracker | Face detection in the browser (MediaPipe), the gimbal follows the largest face |
+| Joystick, roll slider | Pan/tilt joystick, roll slider; keys: arrows, `A`/`D`, space = stop |
+| Actions | Center, video start/stop, photo, push mode on/off |
+| Map | Click a pan (−180…180) / tilt (−60…60) position to go there; green dot = current attitude |
+| Absolute move | Number fields, duration 1 to 10 s |
+
+**Safety:** speed capped on the server (`--max-speed`, default 0.5), soft ramp, deadman (0.5 s without a browser message or a hidden tab = neutral),
+always neutral on exit. The server listens on `127.0.0.1` only and checks the WebSocket origin. Do not bind it to `0.0.0.0` without adding authentication.
+
+The face tracker loads its library and model from `cdn.jsdelivr.net` and `storage.googleapis.com` the first time you switch it on (internet needed, nothing of it is in the repo).
+
+## Development
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python3 rs4_ctl.py selftest          # prüft den Frame-Bau ohne Bluetooth
-python3 rs4_ctl.py scan --scan-time 10
+pip install -e ".[dev]"
+pytest                      # protocol golden tests, simulator, web server (no Bluetooth needed)
+rs4 web --simulate --dev    # --dev: live reload of the frontend files
 ```
 
-- Terminal braucht die macOS-Bluetooth-Berechtigung.
-- Der Gimbal nimmt nur **eine** Verbindung an: Ronin-App beenden, Bluetooth am iPhone aus.
-- Beim ersten Mal koppeln (Bestätigung am Gimbal und am Mac). Danach hält macOS den Gimbal oft selbst verbunden und er
-  wirbt nicht mehr; deshalb die CoreBluetooth-UUID per `--address` angeben (gilt nur für diesen Mac, per `scan` ermitteln).
-
-## Weboberfläche
-
-```bash
-python3 rs4_web.py --address <UUID>      # dann http://localhost:8765 öffnen
-python3 rs4_web.py --dry-run             # nur Oberfläche, ohne Bluetooth
+```
+src/rs4/protocol.py    DUML frames, stick stream, goto, actions, telemetry (pure, no I/O)
+src/rs4/transport.py   BleTransport (bleak) and SimulatedTransport
+src/rs4/gimbal.py      Gimbal (async) and SyncGimbal: ramp, deadman, actions, goto
+src/rs4/server.py      web UI server (aiohttp + WebSocket)
+src/rs4/cli.py         the `rs4` command
+src/rs4/web/           frontend (index.html, css/, js/ ES modules, no build step)
+tools/                 analysis of .pklg captures (parser, stick stream, overview)
+docs/PROTOCOL.md      protocol notes, verified vs hypothesis, open points
+examples/              small scripts
 ```
 
-Bitte `localhost` verwenden (nicht `127.0.0.1`): Safari gibt die Kamera nur in sicheren Kontexten frei.
+WebSocket protocol (JSON):
 
-| Bereich | Funktion |
+| Direction | Message |
 |---|---|
-| Kamerabild | Sony-Kamera im USB-Streaming-Modus als Webcam (UVC), läuft im Browser |
-| Gesichts-Tracker | Gesichtserkennung im Browser (MediaPipe), Gimbal fährt dem größten Gesicht nach |
-| Joystick, Roll-Regler | Pan/Tilt als Joystick, Roll als Regler; Tasten: Pfeile, `A`/`D`, Leertaste = Stopp |
-| Aktionen | Center, Video Start/Stopp, Foto, Push-Modus an/aus |
-| Karte | Klick auf Pan (−180…180) / Tilt (−60…60) fährt dorthin; grüner Punkt = aktuelle Lage |
-| Absolut anfahren | Zahlenfelder, Fahrzeit 1 bis 10 s |
+| Browser → server | `{"pan":x,"tilt":y,"roll":z}` wanted velocities (heartbeat every 100 ms), `{"stop":true}`, `{"action":"center"}`, `{"goto":{"pan":..,"tilt":..,"roll":..,"time":..}}` |
+| Server → browser | `{"t":"state",...}` changed fields only (status, attitude, camera status), `{"t":"stats",...}` counters 2×/s, `{"t":"reload","kind":"css"\|"page"}` |
 
-**Sicherheit:** Geschwindigkeit serverseitig auf ±0.5 begrenzt (`--max-speed`), weiche Rampe, Deadman (0,5 s ohne Browser-Nachricht
-oder Tab verdeckt = Neutral), beim Beenden immer Neutral. Der Server lauscht nur auf `127.0.0.1` und prüft den Origin des WebSockets.
-Nicht auf `0.0.0.0` umstellen, ohne eine Authentifizierung zu ergänzen.
+### Captures (iPhone → Mac)
 
-Der Gesichts-Tracker lädt Bibliothek und Modell beim ersten Einschalten von `cdn.jsdelivr.net` und `storage.googleapis.com`
-(Internet nötig, nichts davon liegt im Repo).
+Captures (`.pklg`) stay local and are excluded by `.gitignore`: they contain device information (iPhone model, gimbal name, Bluetooth addresses).
+How to record and analyse them is in [docs/PROTOCOL.md](docs/PROTOCOL.md); analyse with `python3 tools/trace_overview.py <file.pklg>` and `tools/trace_sticks.py`.
 
-## Entwickeln
+## License
 
-```
-rs4_ctl.py      DUML-Frame-Bau, BLE-Verbindung, CLI (scan, pan, tilt, roll, goto, center, video-start, ...)
-rs4_web.py      Server: BLE-Verbindung dauerhaft, Stick-Strom mit 15 Hz, WebSocket, statisches Frontend
-web/            Frontend (index.html, css/, js/ als ES-Module, ohne Build-Schritt)
-tools/          Auswertung von .pklg-Mitschnitten (Parser, Stick-Strom, Übersicht)
-docs/PROTOKOLL.md  Protokoll-Notizen, verifiziert vs. Hypothese, offene Punkte
-```
+[GPL-3.0](LICENSE). Changes you distribute must also be released under the GPL.
+Pull requests are welcome; by contributing you agree that your contribution is under the same license.
 
-**Live-Reload:** Der Server beobachtet `web/` und meldet Änderungen per WebSocket. CSS wird ohne Neuladen getauscht, bei
-HTML/JS lädt die Seite neu. Python-Neustart und neue BLE-Verbindung sind für Frontend-Änderungen nicht nötig
-(`--no-reload` schaltet das ab). Nur Änderungen an `rs4_web.py` oder `rs4_ctl.py` brauchen einen Neustart.
+## Legal
 
-WebSocket-Protokoll (JSON):
-
-| Richtung | Nachricht |
-|---|---|
-| Browser → Server | `{"pan":x,"tilt":y,"roll":z}` Sollwerte in Stickeinheiten (Herzschlag alle 100 ms), `{"stop":true}`, `{"action":"center"}`, `{"goto":{"pan":..,"tilt":..,"roll":..,"time":..}}` |
-| Server → Browser | `{"t":"state",...}` nur geänderte Felder (Status, Lage, Kamera-Status), `{"t":"stats",...}` Zähler 2×/s, `{"t":"reload","kind":"css"\|"page"}` |
-
-### Mitschnitte (iPhone → Mac)
-
-Mitschnitte (`.pklg`) liegen lokal im Projektordner, sind aber per `.gitignore` ausgeschlossen: sie enthalten Geräteinformationen
-(iPhone-Modell, Gimbal-Name, Bluetooth-Adressen). Anleitung zum Erzeugen und Auswerten steht in [docs/PROTOKOLL.md](docs/PROTOKOLL.md);
-Auswertung mit `python3 tools/trace_overview.py <datei.pklg>` und `tools/trace_sticks.py`.
-
-## Lizenz
-
-[GPL-3.0](LICENSE). Änderungen, die du weitergibst, müssen ebenfalls unter GPL offengelegt werden.
-Pull Requests sind willkommen; mit einem Beitrag stimmst du zu, dass er unter derselben Lizenz steht.
-
-## Rechtliches
-
-Reverse Engineering zur Interoperabilität am eigenen Gerät. Keine DJI-Firmware oder -App-Dateien im Repo.
-Nicht mit DJI verbunden oder von DJI unterstützt. Benutzung auf eigene Gefahr; Gimbal-Tests nur mit freien Achsen
-und kleinen Werten beginnen.
+Reverse engineering for interoperability with your own device. No DJI firmware or app files in the repo.
+Not affiliated with or endorsed by DJI. Use at your own risk; start gimbal tests with free axes and small values.

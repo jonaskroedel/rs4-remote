@@ -1,4 +1,4 @@
-// 2D-Karte (x = Pan -180..180, y = Tilt +60 oben .. -60 unten) und "Absolut anfahren".
+// 2D map (x = pan -180..180, y = tilt +60 at the top .. -60 at the bottom) and "Move to absolute position".
 import { $, state, on, setText, store } from "./state.js";
 import { send } from "./net.js";
 
@@ -39,13 +39,13 @@ const num = (id, d = 0) => parseFloat($(id).value) || d;
 function goto(pan, tilt, roll, time) { send({ goto: { pan, tilt, roll, time: time || 2 } }); }
 
 export function initMap() {
-  // Zeichnen nur bei Aenderung und hoechstens einmal je Bildschirm-Frame
+  // draw only on change and at most once per screen frame
   (function frame() { if (dirty) { dirty = false; draw(); } requestAnimationFrame(frame); })();
   on("att", att => {
     ["pan", "tilt", "roll"].forEach((k, i) => setText("a-" + k, att[i].toFixed(1)));
     requestDraw();
   });
-  setInterval(() => { if (state.att) setText("age", "vor " + ((performance.now() - state.attAt) / 1000).toFixed(1) + " s"); }, 500);
+  setInterval(() => { if (state.att) setText("age", ((performance.now() - state.attAt) / 1000).toFixed(1) + " s ago"); }, 500);
   matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", requestDraw);
 
   $("g-time").value = store.get("goto-time", "2");

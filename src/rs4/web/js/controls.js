@@ -1,4 +1,4 @@
-// Handsteuerung: Joystick (Pan/Tilt), Roll-Regler, Tasten, STOPP und der Herzschlag fuer den Server-Deadman.
+// Manual control: joystick (pan/tilt), roll slider, keys, STOP and the heartbeat for the server deadman.
 import { $, state, on, emit, setText } from "./state.js";
 import { send, ready } from "./net.js";
 
@@ -6,7 +6,7 @@ const AX = ["pan", "tilt", "roll"];
 const KEYS = { ArrowRight: 1, ArrowLeft: 1, ArrowUp: 1, ArrowDown: 1, a: 1, d: 1 };
 let lastSent = 0;
 
-// Soll-Werte in Stickeinheiten (+-max): Tasten > Joystick > Tracker
+// Wanted values in stick units (+-max): keys > joystick > tracker
 export function vals() {
   const max = state.max, k = state.keys, j = state.joy;
   const v = { roll: parseFloat($("roll").value) || 0, pan: j.x * (max || 0), tilt: j.y * (max || 0) };
@@ -41,7 +41,7 @@ function joyMove(e) {
   joyDraw(); sendControl(false);
 }
 
-// Alles auf Null, Tracker aus, Server stoppt sofort
+// Everything to zero, tracker off, server stops at once
 export function zero() {
   $("roll").value = 0; joyReset(); state.keys = {};
   emit("zero");
@@ -76,11 +76,11 @@ export function initControls() {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (KEYS[k]) { delete state.keys[k]; sendControl(true); }
   });
-  // Fokus weg: Handsteuerung stoppen, ein laufender Tracker darf weiterlaufen
+  // Focus lost: stop manual control, a running tracker may continue
   addEventListener("blur", () => {
     if (state.trackOn) { $("roll").value = 0; joyReset(); state.keys = {}; state.joyDrag = false; sendControl(true); }
     else zero();
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) zero(); });
-  setInterval(() => sendControl(true), 100);   // Herzschlag fuer den Deadman (Server: 0,5 s)
+  setInterval(() => sendControl(true), 100);   // heartbeat for the deadman (server: 0.5 s)
 }
